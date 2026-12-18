@@ -1,3 +1,0 @@
-function pluginLoadingTestMain() {
-	return 'loaded';
-}

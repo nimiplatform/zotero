@@ -1,0 +1,530 @@
+import type { ZotCollection, ZotLibrary, ZotReference } from './types';
+
+export const SEED_COLLECTIONS: readonly ZotCollection[] = [
+  {
+    id: 'col-dist',
+    name: 'Distributed Systems',
+    parentId: null,
+    createdAt: '2026-01-10T09:00:00.000Z',
+  },
+  {
+    id: 'col-dist-consensus',
+    name: 'Consensus & Clocks',
+    parentId: 'col-dist',
+    createdAt: '2026-01-10T09:05:00.000Z',
+  },
+  {
+    id: 'col-cog',
+    name: 'Cognitive Science',
+    parentId: null,
+    createdAt: '2026-01-12T10:00:00.000Z',
+  },
+  {
+    id: 'col-cog-memory',
+    name: 'Memory & Attention',
+    parentId: 'col-cog',
+    createdAt: '2026-01-12T10:05:00.000Z',
+  },
+  {
+    id: 'col-climate',
+    name: 'Climate & Energy',
+    parentId: null,
+    createdAt: '2026-01-14T11:00:00.000Z',
+  },
+  {
+    id: 'col-mypubs',
+    name: 'My Publications',
+    parentId: null,
+    createdAt: '2026-01-15T08:00:00.000Z',
+  },
+];
+
+export const SEED_TAG_COLORS: Readonly<Record<string, string>> = {
+  foundational: '#cc2936',
+  consensus: '#2ea8e5',
+  'local-first': '#2e9e5b',
+  attention: '#7c5cdb',
+  memory: '#d4a017',
+  'energy-transition': '#0d9488',
+  'cited-in-draft': '#d63384',
+  'to-read': '#e67e22',
+};
+
+export const SEED_REFERENCES: readonly ZotReference[] = [
+  {
+    id: 'ref-lamport-1978',
+    citeKey: 'lamport1978time',
+    itemType: 'journalArticle',
+    title: 'Time, Clocks, and the Ordering of Events in a Distributed System',
+    creators: [{ firstName: 'Leslie', lastName: 'Lamport', role: 'author' }],
+    year: 1978,
+    date: '1978-07',
+    venue: 'Communications of the ACM',
+    volume: '21',
+    issue: '7',
+    pages: '558–565',
+    doi: '10.1145/359545.359563',
+    abstractNote:
+      'The concept of one event happening before another in a distributed system is examined, and is shown to define a partial ordering of the events. A distributed algorithm is given for synchronizing a system of logical clocks which can be used to totally order the events, and the use of physical clocks is analyzed.',
+    collectionIds: ['col-dist', 'col-dist-consensus'],
+    tags: ['foundational', 'consensus', 'cited-in-draft'],
+    starred: true,
+    notes: [
+      {
+        id: 'note-lamport-1',
+        title: 'Happens-Before Relation & State Machine Replication',
+        content:
+          'Lamport formalizes the strict partial order `a -> b` without relying on physical wall-clock synchronization. Notice how Section 4 sketches replicated state machines using totally ordered timestamps—a direct precursor to Paxos and Raft.',
+        createdAt: '2026-02-01T14:20:00.000Z',
+        updatedAt: '2026-02-01T14:20:00.000Z',
+      },
+    ],
+    annotations: [
+      {
+        id: 'ann-lamport-1',
+        color: 'yellow',
+        page: 'p. 558',
+        quote:
+          'The concept of "happening before" defines an invariant partial ordering of the events in a system.',
+        comment: 'Core thesis: causality replaces global Newtonian time in asynchronous networks.',
+        createdAt: '2026-02-01T14:10:00.000Z',
+      },
+      {
+        id: 'ann-lamport-2',
+        color: 'blue',
+        page: 'p. 560',
+        quote: 'Clock Condition: For any events a, b: if a -> b then C(a) < C(b).',
+        comment: 'Important converse caveat: C(a) < C(b) does NOT imply a -> b; vector clocks solve that.',
+        createdAt: '2026-02-01T14:15:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-01T14:00:00.000Z',
+    dateModified: '2026-02-01T14:20:00.000Z',
+  },
+  {
+    id: 'ref-ongaro-2014',
+    citeKey: 'ongaro2014search',
+    itemType: 'conferencePaper',
+    title: 'In Search of an Understandable Consensus Algorithm',
+    creators: [
+      { firstName: 'Diego', lastName: 'Ongaro', role: 'author' },
+      { firstName: 'John', lastName: 'Ousterhout', role: 'author' },
+    ],
+    year: 2014,
+    venue: '2014 USENIX Annual Technical Conference (USENIX ATC 14)',
+    publisher: 'USENIX Association',
+    pages: '305–319',
+    url: 'https://www.usenix.org/conference/atc14/technical-sessions/presentation/ongaro',
+    abstractNote:
+      'Raft is a consensus algorithm for managing a replicated log. It produces a result equivalent to multi-Paxos and is as efficient as Paxos, but its structure is decomposed into leader election, log replication, and safety to maximize understandability.',
+    collectionIds: ['col-dist-consensus'],
+    tags: ['consensus', 'foundational', 'cited-in-draft'],
+    starred: true,
+    notes: [
+      {
+        id: 'note-ongaro-1',
+        title: 'Strong Leader Decomposition',
+        content:
+          'Raft deliberately sacrifices multi-leader symmetry so log entries flow strictly from leader to followers. Figure 2 remains the cleanest single-page specification of replicated consensus in systems literature.',
+        createdAt: '2026-02-03T11:30:00.000Z',
+        updatedAt: '2026-02-03T11:30:00.000Z',
+      },
+    ],
+    annotations: [
+      {
+        id: 'ann-ongaro-1',
+        color: 'green',
+        page: 'p. 306',
+        quote:
+          'We decomposed consensus into relatively independent subproblems: leader election, log replication, safety, and membership changes.',
+        comment: 'Key pedagogical design technique alongside state-space reduction.',
+        createdAt: '2026-02-03T11:25:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-03T11:00:00.000Z',
+    dateModified: '2026-02-03T11:30:00.000Z',
+  },
+  {
+    id: 'ref-castro-1999',
+    citeKey: 'castro1999practical',
+    itemType: 'conferencePaper',
+    title: 'Practical Byzantine Fault Tolerance',
+    creators: [
+      { firstName: 'Miguel', lastName: 'Castro', role: 'author' },
+      { firstName: 'Barbara', lastName: 'Liskov', role: 'author' },
+    ],
+    year: 1999,
+    venue: 'Proceedings of the Third Symposium on Operating Systems Design and Implementation (OSDI 99)',
+    publisher: 'USENIX Association',
+    pages: '173–186',
+    url: 'https://pmg.csail.mit.edu/papers/osdi99.pdf',
+    abstractNote:
+      'This paper describes a new replication algorithm that is able to tolerate Byzantine faults in asynchronous environments like the Internet. PBFT provides both liveness and safety provided at most (n - 1)/3 replicas are faulty, and achieves practical throughput via message authentication codes.',
+    collectionIds: ['col-dist-consensus'],
+    tags: ['consensus', 'foundational'],
+    notes: [],
+    annotations: [
+      {
+        id: 'ann-castro-1',
+        color: 'red',
+        page: 'p. 176',
+        quote:
+          'Three-phase commit (pre-prepare, prepare, commit) incurs O(n^2) message complexity during normal operation.',
+        comment: 'Limitation for large committees; later addressed by HotStuff linear view-change.',
+        createdAt: '2026-02-04T09:40:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-04T09:30:00.000Z',
+    dateModified: '2026-02-04T09:40:00.000Z',
+  },
+  {
+    id: 'ref-kleppmann-2017',
+    citeKey: 'kleppmann2017designing',
+    itemType: 'book',
+    title: 'Designing Data-Intensive Applications: The Big Ideas Behind Reliable, Scalable, and Maintainable Systems',
+    creators: [{ firstName: 'Martin', lastName: 'Kleppmann', role: 'author' }],
+    year: 2017,
+    venue: "O'Reilly Media",
+    publisher: "O'Reilly Media",
+    isbn: '978-1-4493-7332-0',
+    abstractNote:
+      'A comprehensive synthesis of storage engines, replication, partitioning, transactions, batch and stream processing, and distributed consensus, bridging theoretical systems literature with modern production architectures.',
+    collectionIds: ['col-dist'],
+    tags: ['foundational', 'local-first'],
+    starred: true,
+    notes: [
+      {
+        id: 'note-kleppmann-1',
+        title: 'Chapter 9: Consistency and Consensus',
+        content:
+          'Maps linearizability vs. causal consistency clearly and proves why total order broadcast is equivalent to consensus. Essential desk reference for data-system trade-offs.',
+        createdAt: '2026-02-05T16:15:00.000Z',
+        updatedAt: '2026-02-05T16:15:00.000Z',
+      },
+    ],
+    annotations: [
+      {
+        id: 'ann-kleppmann-1',
+        color: 'yellow',
+        page: 'p. 324',
+        quote:
+          'Causal consistency is the strongest possible consistency model that does not slow down due to network delays and remains available in the face of network failures.',
+        comment: 'Directly motivates local-first CRDT architectures.',
+        createdAt: '2026-02-05T16:10:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-05T16:00:00.000Z',
+    dateModified: '2026-02-05T16:15:00.000Z',
+  },
+  {
+    id: 'ref-vaswani-2017',
+    citeKey: 'vaswani2017attention',
+    itemType: 'conferencePaper',
+    title: 'Attention Is All You Need',
+    creators: [
+      { firstName: 'Ashish', lastName: 'Vaswani', role: 'author' },
+      { firstName: 'Noam', lastName: 'Shazeer', role: 'author' },
+      { firstName: 'Niki', lastName: 'Parmar', role: 'author' },
+      { firstName: 'Jakob', lastName: 'Uszkoreit', role: 'author' },
+      { firstName: 'Llion', lastName: 'Jones', role: 'author' },
+      { firstName: 'Aidan N.', lastName: 'Gomez', role: 'author' },
+      { firstName: 'Łukasz', lastName: 'Kaiser', role: 'author' },
+      { firstName: 'Illia', lastName: 'Polosukhin', role: 'author' },
+    ],
+    year: 2017,
+    venue: 'Advances in Neural Information Processing Systems (NeurIPS)',
+    volume: '30',
+    pages: '5998–6008',
+    arxivId: '1706.03762',
+    url: 'https://arxiv.org/abs/1706.03762',
+    abstractNote:
+      'We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely. Experiments on machine translation tasks show superior quality while being far more parallelizable and requiring significantly less time to train.',
+    collectionIds: ['col-cog', 'col-cog-memory'],
+    tags: ['foundational', 'attention', 'cited-in-draft'],
+    starred: true,
+    notes: [
+      {
+        id: 'note-vaswani-1',
+        title: 'Scaled Dot-Product & Multi-Head Representation Subspaces',
+        content:
+          'Scaling dot products by 1/sqrt(d_k) keeps softmax gradients healthy for large hidden dimensions. Multi-head attention lets different subspaces track syntactic distance, coreference, and semantic roles simultaneously.',
+        createdAt: '2026-02-06T10:20:00.000Z',
+        updatedAt: '2026-02-06T10:20:00.000Z',
+      },
+    ],
+    annotations: [
+      {
+        id: 'ann-vaswani-1',
+        color: 'yellow',
+        page: 'p. 4',
+        quote:
+          'Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions.',
+        comment: 'Compare with selective executive attention in human working memory models.',
+        createdAt: '2026-02-06T10:12:00.000Z',
+      },
+      {
+        id: 'ann-vaswani-2',
+        color: 'purple',
+        page: 'p. 6',
+        quote:
+          'Self-attention connects all positions with a constant number of sequentially executed operations, whereas a recurrent layer requires O(n) sequential operations.',
+        comment: 'O(1) path length explains long-range dependency gains at O(n^2) memory cost.',
+        createdAt: '2026-02-06T10:18:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-06T10:00:00.000Z',
+    dateModified: '2026-02-06T10:20:00.000Z',
+  },
+  {
+    id: 'ref-miller-1956',
+    citeKey: 'miller1956magical',
+    itemType: 'journalArticle',
+    title: 'The Magical Number Seven, Plus or Minus Two: Some Limits on Our Capacity for Processing Information',
+    creators: [{ firstName: 'George A.', lastName: 'Miller', role: 'author' }],
+    year: 1956,
+    venue: 'Psychological Review',
+    volume: '63',
+    issue: '2',
+    pages: '81–97',
+    doi: '10.1037/h0043158',
+    abstractNote:
+      'A classic review of absolute judgment and immediate memory span demonstrating that human short-term memory capacity is constrained by the number of chunks rather than raw bits of information, motivating chunking as a core cognitive recoding mechanism.',
+    collectionIds: ['col-cog-memory'],
+    tags: ['foundational', 'memory'],
+    notes: [],
+    annotations: [
+      {
+        id: 'ann-miller-1',
+        color: 'blue',
+        page: 'p. 93',
+        quote:
+          'The span of immediate memory seems to be almost independent of the number of bits per chunk, at least over the range that has been examined to date.',
+        comment: 'Foundational distinction between Shannon bits and semantic chunks.',
+        createdAt: '2026-02-07T08:45:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-07T08:30:00.000Z',
+    dateModified: '2026-02-07T08:45:00.000Z',
+  },
+  {
+    id: 'ref-kahneman-2011',
+    citeKey: 'kahneman2011thinking',
+    itemType: 'book',
+    title: 'Thinking, Fast and Slow',
+    creators: [{ firstName: 'Daniel', lastName: 'Kahneman', role: 'author' }],
+    year: 2011,
+    venue: 'Farrar, Straus and Giroux',
+    publisher: 'Farrar, Straus and Giroux',
+    isbn: '978-0-374-27563-1',
+    abstractNote:
+      'Synthesizes decades of behavioral economics and cognitive psychology research into a dual-process account contrasting fast, automatic System 1 heuristics with effortful, deliberative System 2 reasoning and prospect theory under uncertainty.',
+    collectionIds: ['col-cog'],
+    tags: ['attention', 'to-read'],
+    notes: [
+      {
+        id: 'note-kahneman-1',
+        title: 'Dual-Process Heuristics & Base-Rate Neglect',
+        content:
+          'Useful framework for designing decision-support interfaces: surface base rates explicitly and make cost/consequence estimates legible right at the point of choice.',
+        createdAt: '2026-02-08T13:05:00.000Z',
+        updatedAt: '2026-02-08T13:05:00.000Z',
+      },
+    ],
+    annotations: [],
+    dateAdded: '2026-02-08T13:00:00.000Z',
+    dateModified: '2026-02-08T13:05:00.000Z',
+  },
+  {
+    id: 'ref-baddeley-1974',
+    citeKey: 'baddeley1974working',
+    itemType: 'journalArticle',
+    title: 'Working Memory',
+    creators: [
+      { firstName: 'Alan D.', lastName: 'Baddeley', role: 'author' },
+      { firstName: 'Graham', lastName: 'Hitch', role: 'author' },
+    ],
+    year: 1974,
+    venue: 'Psychology of Learning and Motivation',
+    volume: '8',
+    pages: '47–89',
+    doi: '10.1016/S0079-7421(08)60452-1',
+    abstractNote:
+      'Replaces the unitary short-term store with a multicomponent working memory architecture comprising a central executive coupled to modality-specific phonological and visuospatial rehearsal subsystems.',
+    collectionIds: ['col-cog-memory'],
+    tags: ['memory', 'foundational'],
+    notes: [],
+    annotations: [],
+    dateAdded: '2026-02-09T11:10:00.000Z',
+    dateModified: '2026-02-09T11:10:00.000Z',
+  },
+  {
+    id: 'ref-rockstrom-2009',
+    citeKey: 'rockstrom2009safe',
+    itemType: 'journalArticle',
+    title: 'A Safe Operating Space for Humanity',
+    creators: [
+      { firstName: 'Johan', lastName: 'Rockström', role: 'author' },
+      { firstName: 'Will', lastName: 'Steffen', role: 'author' },
+      { firstName: 'Kevin', lastName: 'Noone', role: 'author' },
+      { firstName: 'Åsa', lastName: 'Persson', role: 'author' },
+      { firstName: 'F. Stuart', lastName: 'Chapin', role: 'author' },
+    ],
+    year: 2009,
+    venue: 'Nature',
+    volume: '461',
+    issue: '7263',
+    pages: '472–475',
+    doi: '10.1038/461472a',
+    abstractNote:
+      'Identifies nine planetary boundaries regulating Earth-system stability—including climate change, biodiversity loss, and nitrogen cycle interference—and quantifies thresholds beyond which abrupt nonlinear environmental shifts become likely.',
+    collectionIds: ['col-climate'],
+    tags: ['foundational', 'energy-transition'],
+    notes: [
+      {
+        id: 'note-rockstrom-1',
+        title: 'Planetary Boundary Thresholds',
+        content:
+          'Establishes the 350 ppm CO2 boundary and highlights coupled tipping feedbacks between ocean acidification, biosphere integrity, and land-system change.',
+        createdAt: '2026-02-10T15:00:00.000Z',
+        updatedAt: '2026-02-10T15:00:00.000Z',
+      },
+    ],
+    annotations: [
+      {
+        id: 'ann-rockstrom-1',
+        color: 'red',
+        page: 'p. 473',
+        quote:
+          'Transgressing one or more planetary boundaries may be deleterious or even catastrophic due to the risk of crossing thresholds that will trigger non-linear, abrupt environmental change.',
+        comment: 'Key systems-risk framing used in IPCC AR6 risk assessments.',
+        createdAt: '2026-02-10T14:55:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-10T14:50:00.000Z',
+    dateModified: '2026-02-10T15:00:00.000Z',
+  },
+  {
+    id: 'ref-way-2022',
+    citeKey: 'way2022empirically',
+    itemType: 'journalArticle',
+    title: 'Empirically Grounded Technology Forecasts and the Energy Transition',
+    creators: [
+      { firstName: 'Rupert', lastName: 'Way', role: 'author' },
+      { firstName: 'Matthew C.', lastName: 'Ives', role: 'author' },
+      { firstName: 'Penny', lastName: 'Mealy', role: 'author' },
+      { firstName: 'J. Doyne', lastName: 'Farmer', role: 'author' },
+    ],
+    year: 2022,
+    venue: 'Joule',
+    volume: '6',
+    issue: '9',
+    pages: '2057–2082',
+    doi: '10.1016/j.joule.2022.08.009',
+    abstractNote:
+      'Using probabilistic Wright-law learning-curve forecasts validated across 50 technologies, we show that a rapid transition to solar photovoltaics, wind, battery storage, and electrolyzers is likely to yield trillions of dollars in net energy-system savings compared with fossil-fuel baselines.',
+    collectionIds: ['col-climate'],
+    tags: ['energy-transition', 'cited-in-draft'],
+    starred: true,
+    notes: [],
+    annotations: [
+      {
+        id: 'ann-way-1',
+        color: 'green',
+        page: 'p. 2064',
+        quote:
+          'Probabilistic learning-curve forecasts outperform historical integrated assessment models that imposed arbitrary cost floors on solar PV and grid batteries.',
+        comment: 'Strong empirical critique of static IAM assumptions.',
+        createdAt: '2026-02-11T17:15:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-11T17:00:00.000Z',
+    dateModified: '2026-02-11T17:15:00.000Z',
+  },
+  {
+    id: 'ref-kleppmann-2019',
+    citeKey: 'kleppmann2019localfirst',
+    itemType: 'conferencePaper',
+    title: 'Local-First Software: You Own Your Data, in spite of the Cloud',
+    creators: [
+      { firstName: 'Martin', lastName: 'Kleppmann', role: 'author' },
+      { firstName: 'Adam', lastName: 'Wiggins', role: 'author' },
+      { firstName: 'Peter', lastName: 'van Hardenberg', role: 'author' },
+      { firstName: 'Mark', lastName: 'McGranaghan', role: 'author' },
+    ],
+    year: 2019,
+    venue: 'Proceedings of the 2019 ACM SIGPLAN International Symposium on New Ideas, New Paradigms, and Reflections on Programming and Software (Onward! 2019)',
+    publisher: 'ACM',
+    pages: '154–178',
+    doi: '10.1145/3359591.3359737',
+    abstractNote:
+      'Proposes seven ideals for local-first software—fast local interaction, multi-device sync, offline capability, seamless collaboration, long-term data longevity, privacy by default, and full user ownership—using Conflict-Free Replicated Data Types (CRDTs).',
+    collectionIds: ['col-dist', 'col-mypubs'],
+    tags: ['local-first', 'foundational', 'cited-in-draft'],
+    starred: true,
+    notes: [
+      {
+        id: 'note-localfirst-1',
+        title: 'Seven Ideals Checklist',
+        content:
+          '1. No spinners (local reads/writes). 2. Your work is not trapped on one device. 3. The network is optional. 4. Seamless collaboration. 5. The Long Now (open file formats like BibTeX/JSON). 6. Security & privacy by default. 7. You retain ultimate ownership and control.',
+        createdAt: '2026-02-12T10:00:00.000Z',
+        updatedAt: '2026-02-12T10:00:00.000Z',
+      },
+    ],
+    annotations: [
+      {
+        id: 'ann-localfirst-1',
+        color: 'yellow',
+        page: 'p. 156',
+        quote:
+          'In local-first software, the availability of data on your own device is primary, and servers serve a secondary role in assisting synchronization.',
+        comment: 'Core design principle for our scholarly library and Nimi adaptation.',
+        createdAt: '2026-02-12T09:55:00.000Z',
+      },
+    ],
+    dateAdded: '2026-02-12T09:45:00.000Z',
+    dateModified: '2026-02-12T10:00:00.000Z',
+  },
+  {
+    id: 'ref-shapiro-2011',
+    citeKey: 'shapiro2011comprehensive',
+    itemType: 'preprint',
+    title: 'A Comprehensive Study of Convergent and Commutative Replicated Data Types',
+    creators: [
+      { firstName: 'Marc', lastName: 'Shapiro', role: 'author' },
+      { firstName: 'Nuno', lastName: 'Preguiça', role: 'author' },
+      { firstName: 'Carlos', lastName: 'Baquero', role: 'author' },
+      { firstName: 'Marek', lastName: 'Zawirski', role: 'author' },
+    ],
+    year: 2011,
+    venue: 'INRIA Research Report RR-7506',
+    arxivId: '1805.06358',
+    url: 'https://inria.hal.science/inria-00555588',
+    abstractNote:
+      'Formally defines Strong Eventual Consistency (SEC) and presents state-based (CvRDT) and operation-based (CmRDT) data structures—including counters, registers, sets, graphs, and collaborative sequences—whose concurrent updates converge deterministically without coordination.',
+    collectionIds: ['col-dist', 'col-mypubs'],
+    tags: ['local-first', 'consensus', 'to-read'],
+    notes: [],
+    annotations: [],
+    dateAdded: '2026-02-13T12:00:00.000Z',
+    dateModified: '2026-02-13T12:00:00.000Z',
+  },
+];
+
+export function createSeedLibrary(): ZotLibrary {
+  return {
+    version: 1,
+    collections: SEED_COLLECTIONS.map((c) => ({ ...c })),
+    items: SEED_REFERENCES.map((item) => ({
+      ...item,
+      creators: item.creators.map((c) => ({ ...c })),
+      collectionIds: [...item.collectionIds],
+      tags: [...item.tags],
+      notes: item.notes.map((n) => ({ ...n })),
+      annotations: item.annotations.map((a) => ({ ...a })),
+    })),
+    tagColors: { ...SEED_TAG_COLORS },
+    citationStyle: 'apa',
+    theme: 'auto',
+  };
+}

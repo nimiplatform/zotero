@@ -1,0 +1,78 @@
+schema_version: 2
+manifest_role: submitted-input
+profile: standalone
+app_id: io.github.nimiplatform.zotero
+public_slug: zotero
+carriers:
+  - managed-web
+  - web
+routing_mode: spa
+surface_tone: auto
+access_mode: guest-preview
+locales:
+  en:
+    display_name: Zotero
+    summary: Local-first 3-pane scholarly reference manager with nested collections, color-coded tags, BibTeX/RIS/CSL-JSON import-export, APA 7th/IEEE/Chicago/MLA 9th/BibTeX citations, notes, highlights, and on-demand AI Research Librarian.
+  zh:
+    display_name: Zotero 文献管理工作台
+    summary: 本地优先的三栏学术文献管理工作台，支持嵌套集合、彩色标签、BibTeX/RIS/CSL-JSON 导入导出、APA/IEEE/Chicago/MLA/BibTeX 引文格式化、笔记与高亮批注及按需 AI 文献综述助手。
+app_access:
+  - runtime.consume
+  - integration.provide
+ai_slots:
+  - slot_id: research_librarian
+    capability_contract: text.generate
+    label: AI Research Librarian
+    description: Synthesizes grounded literature reviews and research gaps with inline (Author, Year) citations, or parses raw citations and abstracts into structured references.
+    required: true
+remote_access:
+  mode: direct
+storage_policy:
+  kind: nimi-mediated-default
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+  targets:
+    desktop-universal:
+      payload_path: dist/renderer
+      runtime_entry: payload/index.html
+      build_command: pnpm run build
+    web:
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+      build_command: pnpm run build:web
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:4499
+  web:
+    command: pnpm run dev:web
+    local_port: 4499
+safety_profile:
+  intended_audience: general
+  content_descriptors: []
+  ai:
+    direct_interaction: true
+    interaction_notice: present
+    risk_features: []
+    subject_notice: not-applicable
+    outputs:
+      - modality: text
+        exposure: exportable
+        publication_control: not-applicable
+        in_product_notice: present
+        export_visible_marking: absent
+        machine_readable_marking: absent
+  data_practices:
+    publisher_direct_external_network: false
+    telemetry: []
+    third_party_account: none
+    user_content_sharing: none
+    commercial_features: []
+    sensitive_data_categories: []
+  high_impact_decision_uses: []
+metadata:
+  icon: assets/icon.png
+  author: Corporation for Digital Scholarship and Zotero contributors; Nimi adaptation contributors
+  homepage_url: https://github.com/nimiplatform/zotero
+  support_url: https://github.com/nimiplatform/zotero/issues

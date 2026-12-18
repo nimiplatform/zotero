@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+:root {
+  /* Zotero Archival Daylight — crisp scholarly paper with iconic red #cc2936 */
+  --zot-bg: #f5f4f0;
+  --zot-surface: #ffffff;
+  --zot-sidebar: #f0efe9;
+  --zot-surface-subtle: #ebe9e2;
+  --zot-surface-hover: #e5e2d9;
+  --zot-row-alt: #faf9f6;
+  --zot-row-selected: rgba(204, 41, 54, 0.1);
+  --zot-border: #dfdcd3;
+  --zot-border-strong: #c8c4b8;
+
+  --zot-text: #1c1f24;
+  --zot-text-secondary: #434852;
+  --zot-muted: #6c727f;
+
+  --zot-accent: #cc2936;
+  --zot-accent-hover: #ad202c;
+  --zot-accent-soft: rgba(204, 41, 54, 0.1);
+  --zot-accent-ring: rgba(204, 41, 54, 0.28);
+
+  --zot-link: #1d5fa7;
+  --zot-code-bg: #f3f2ee;
+  --zot-shadow-drawer: -12px 0 36px -8px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-theme='dark'] {
+  /* Zotero Archival Night — deep calm charcoal with luminous Zotero crimson */
+  --zot-bg: #14161a;
+  --zot-surface: #1b1e24;
+  --zot-sidebar: #171a20;
+  --zot-surface-subtle: #232730;
+  --zot-surface-hover: #2b303c;
+  --zot-row-alt: #1f2229;
+  --zot-row-selected: rgba(227, 75, 87, 0.17);
+  --zot-border: #2c313d;
+  --zot-border-strong: #3e4555;
+
+  --zot-text: #edf0f5;
+  --zot-text-secondary: #c5cbd6;
+  --zot-muted: #8b93a3;
+
+  --zot-accent: #e34b57;
+  --zot-accent-hover: #ee626d;
+  --zot-accent-soft: rgba(227, 75, 87, 0.18);
+  --zot-accent-ring: rgba(227, 75, 87, 0.36);
+
+  --zot-link: #6cb4ff;
+  --zot-code-bg: #111318;
+  --zot-shadow-drawer: -14px 0 40px -6px rgba(0, 0, 0, 0.6);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--zot-bg);
+  color: var(--zot-text);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-bib {
+  font-family: Georgia, 'Times New Roman', Charter, Cambria, serif;
+}
+
+code,
+pre,
+.font-mono {
+  font-family:
+    'JetBrains Mono',
+    'Fira Code',
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--zot-border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--zot-muted);
+}
