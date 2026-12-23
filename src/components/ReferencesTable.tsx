@@ -3,11 +3,13 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Database,
   FileCode2,
   FileText,
   Globe,
   GraduationCap,
   Highlighter,
+  Paperclip,
   Presentation,
   Star,
   StickyNote,
@@ -24,6 +26,7 @@ import {
 
 export interface ReferencesTableProps {
   readonly items: readonly ZotReference[];
+  readonly totalItemsCount: number;
   readonly selectedId: string | null;
   readonly sortField: ZotSortField;
   readonly sortDirection: ZotSortDirection;
@@ -32,6 +35,8 @@ export interface ReferencesTableProps {
   readonly onToggleStar: (id: string) => void;
   readonly onDropImportText: (rawText: string, fileName?: string) => void;
   readonly onResetFilters: () => void;
+  readonly onOpenConnection: () => void;
+  readonly onOpenImport: () => void;
 }
 
 export function ItemTypeIcon({
@@ -59,6 +64,7 @@ export function ItemTypeIcon({
 
 export function ReferencesTable({
   items,
+  totalItemsCount,
   selectedId,
   sortField,
   sortDirection,
@@ -67,6 +73,8 @@ export function ReferencesTable({
   onToggleStar,
   onDropImportText,
   onResetFilters,
+  onOpenConnection,
+  onOpenImport,
 }: ReferencesTableProps) {
   const [dragActive, setDragActive] = useState(false);
 
@@ -116,20 +124,62 @@ export function ReferencesTable({
       )}
 
       {items.length === 0 ? (
-        <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-          <p className="text-sm font-medium text-[var(--zot-text-secondary)]">
-            No references match the current collection, tag, or search filter.
-          </p>
-          <p className="mt-1 text-xs text-[var(--zot-muted)]">
-            Drop a <code>.bib</code>, <code>.ris</code>, or CSL-JSON file here, or reset filters.
-          </p>
-          <button
-            type="button"
-            onClick={onResetFilters}
-            className="mt-3 rounded-md border border-[var(--zot-border)] bg-[var(--zot-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--zot-text)] hover:bg-[var(--zot-surface-hover)] cursor-pointer"
-          >
-            Reset Filters
-          </button>
+        <div
+          data-testid="zot-empty-state"
+          className="flex h-full flex-col items-center justify-center p-8 text-center"
+        >
+          {totalItemsCount === 0 ? (
+            <>
+              <Database className="mb-3 h-8 w-8 text-[var(--zot-accent)]" />
+              <p className="text-sm font-semibold text-[var(--zot-text)]">
+                Connect your real Zotero library or import BibTeX / CSL-JSON / RIS
+              </p>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--zot-muted)]">
+                Connect directly to <strong>Zotero 7 Desktop Local API</strong> (
+                <code className="font-mono">127.0.0.1:23119</code>) or{' '}
+                <strong>Zotero Web API v3</strong> (<code className="font-mono">api.zotero.org</code>
+                ) to browse real collections, notes, and PDF attachments — or drop a{' '}
+                <code className="font-mono">.bib</code>, <code className="font-mono">.json</code>,
+                or <code className="font-mono">.ris</code> file here for offline work.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  data-testid="zot-empty-connect-btn"
+                  onClick={onOpenConnection}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[var(--zot-accent)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--zot-accent-hover)] cursor-pointer"
+                >
+                  <Database className="h-3.5 w-3.5" />
+                  <span>Connect Zotero Service</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="zot-empty-import-btn"
+                  onClick={onOpenImport}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--zot-border)] bg-[var(--zot-surface-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--zot-text)] hover:bg-[var(--zot-surface-hover)] cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Import BibTeX / CSL-JSON / RIS</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium text-[var(--zot-text-secondary)]">
+                No references match the current collection, tag, or search filter.
+              </p>
+              <p className="mt-1 text-xs text-[var(--zot-muted)]">
+                Drop a <code>.bib</code>, <code>.ris</code>, or CSL-JSON file here, or reset filters.
+              </p>
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="mt-3 rounded-md border border-[var(--zot-border)] bg-[var(--zot-surface-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--zot-text)] hover:bg-[var(--zot-surface-hover)] cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <table className="w-full border-collapse text-left text-xs">
@@ -248,6 +298,15 @@ export function ReferencesTable({
                   </td>
                   <td className="py-2 pr-2 align-middle text-right">
                     <div className="inline-flex items-center justify-end gap-1.5 text-[10px] text-[var(--zot-muted)]">
+                      {(item.attachments?.length ?? 0) > 0 && (
+                        <span
+                          className="inline-flex items-center gap-0.5"
+                          title={`${item.attachments?.length} attachment(s)`}
+                        >
+                          <Paperclip className="h-3 w-3 text-sky-600 dark:text-sky-400" />
+                          {item.attachments?.length}
+                        </span>
+                      )}
                       {item.notes.length > 0 && (
                         <span
                           className="inline-flex items-center gap-0.5"

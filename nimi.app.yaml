@@ -2,20 +2,17 @@ schema_version: 2
 manifest_role: submitted-input
 profile: standalone
 app_id: io.github.nimiplatform.zotero
-public_slug: zotero
 carriers:
-  - managed-web
-  - web
-routing_mode: spa
+  - native
 surface_tone: auto
 access_mode: guest-preview
 locales:
   en:
     display_name: Zotero
-    summary: Local-first 3-pane scholarly reference manager with nested collections, color-coded tags, BibTeX/RIS/CSL-JSON import-export, APA 7th/IEEE/Chicago/MLA 9th/BibTeX citations, notes, highlights, and on-demand AI Research Librarian.
+    summary: Native Zotero Companion connecting to Zotero 7 Local API (127.0.0.1:23119) and Zotero Web API v3 (api.zotero.org) with safeStorage API key protection, PDF/text attachment inspection, note write-back, BibTeX/CSL-JSON/RIS workflows, and AI Research Librarian.
   zh:
-    display_name: Zotero 文献管理工作台
-    summary: 本地优先的三栏学术文献管理工作台，支持嵌套集合、彩色标签、BibTeX/RIS/CSL-JSON 导入导出、APA/IEEE/Chicago/MLA/BibTeX 引文格式化、笔记与高亮批注及按需 AI 文献综述助手。
+    display_name: Zotero 学术文献伴侣
+    summary: 原生桌面版 Zotero 文献伴侣，支持直连 Zotero 7 本地 API（127.0.0.1:23119）与 Zotero Web API v3（api.zotero.org），通过 safeStorage 保护 API 密钥，支持附件与 PDF 检查、并发安全的笔记写回、BibTeX/CSL-JSON/RIS 导入导出及 AI 文献综述助手。
 app_access:
   - runtime.consume
   - integration.provide
@@ -23,31 +20,34 @@ ai_slots:
   - slot_id: research_librarian
     capability_contract: text.generate
     label: AI Research Librarian
-    description: Synthesizes grounded literature reviews and research gaps with inline (Author, Year) citations, or parses raw citations and abstracts into structured references.
+    description: Synthesizes grounded literature reviews with inline (Author, Year) citations, or parses raw citations and abstracts into structured Zotero references.
     required: true
-remote_access:
-  mode: direct
 storage_policy:
-  kind: nimi-mediated-default
-build:
-  output_dir: dist/renderer
-  build_command: pnpm run build
-  test_command: pnpm run test:app
-  targets:
-    desktop-universal:
-      payload_path: dist/renderer
-      runtime_entry: payload/index.html
-      build_command: pnpm run build
-    web:
-      payload_path: dist-web
-      runtime_entry: payload/index.html
-      build_command: pnpm run build:web
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: Electron userData within the Nimi host profile (zotero-companion/connection.json)
+      purpose: Stores your configured Zotero Local API or Web API v3 endpoint, user ID, and Electron safeStorage-encrypted Zotero-API-Key (atomic 0600 writes, never plaintext; falls back to session-only memory when OS encryption is unavailable)
+      expected_size_band: Under 64 KiB
+    - path_pattern: Electron userData within the Nimi host profile (zotero-companion/proxy-allowlist.json)
+      purpose: Machine-local allowlist restricting the main-process Zotero proxy strictly to your configured Zotero Web API or loopback Zotero 7 Local API origin
+      expected_size_band: Under 64 KiB
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:4499
-  web:
-    command: pnpm run dev:web
-    local_port: 4499
+    host_source_directory: src-electron
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build:electron:production
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      payload_path: dist-electron-package/zotero-nimi-shell-win32-x64
+      runtime_entry: payload/zotero-nimi-shell.exe
+      build_command: pnpm run build:electron:production
+    macos-aarch64:
+      payload_path: dist-electron-package/zotero-nimi-shell-darwin-arm64
+      runtime_entry: payload/zotero-nimi-shell.app/Contents/MacOS/zotero-nimi-shell
+      build_command: pnpm run build:electron:production
 safety_profile:
   intended_audience: general
   content_descriptors: []
@@ -64,9 +64,9 @@ safety_profile:
         export_visible_marking: absent
         machine_readable_marking: absent
   data_practices:
-    publisher_direct_external_network: false
+    publisher_direct_external_network: true
     telemetry: []
-    third_party_account: none
+    third_party_account: optional
     user_content_sharing: none
     commercial_features: []
     sensitive_data_categories: []

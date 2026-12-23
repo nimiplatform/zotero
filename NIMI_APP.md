@@ -1,31 +1,27 @@
-# Zotero
+# Zotero — Native Scholarly Companion
 
-Organize scholarly literature, format academic bibliographies, annotate key passages, and synthesize research reviews in a classic 3-pane, local-first Zotero reference workstation—ready immediately in your browser with no account wall or external sync server required.
+Connect directly to your real Zotero 7 Desktop library or Zotero Web API v3 account, inspect real collections, child notes, and PDF/text attachments, sync notes back with optimistic concurrency guards, work offline with real BibTeX / CSL-JSON / RIS libraries, and synthesize grounded literature reviews with the on-demand **AI Research Librarian**.
 
 ## What you can do today
 
-- **Browse and Organize a 3-Pane Scholarly Library**: Open immediately into 12 pre-loaded foundational papers across nested collections (`Distributed Systems`, `Cognitive Science`, `Climate & Energy`, and `My Publications`), filter by color-coded tags, search titles/authors/DOIs/abstracts/notes, and sort by Title, Creator, Year, Type, or Venue.
-- **Format Citations and Bibliographies in One Click**: Switch instantly between **APA 7th**, **IEEE**, **Chicago (Author-Date)**, **MLA 9th**, and **BibTeX** in the live Bibliography Preview bar, and copy either the selected citation or the active collection's full bibliography to your clipboard.
-- **Import and Export Real BibTeX, RIS, and CSL-JSON**: Paste or drag-and-drop `.bib`, `.ris`, or CSL-JSON (`.json`) files directly into the library to parse authors, titles, venues, years, DOIs, arXiv IDs, and abstracts into structured items, and export any selection or collection cleanly back to BibTeX, RIS, or CSL-JSON.
-- **Inspect Metadata, Reading Notes, and Color-Highlighted Annotations**: Edit item types (`Journal Article`, `Conference Paper`, `Book`, `Preprint`, `Thesis`, `Web Page`), creators, DOIs, arXiv links, and abstracts in the right inspector; write attached reading notes; capture color-coded passage highlights (yellow, red, green, blue, purple) with page numbers and margin comments; and extract highlights into a reading note.
-- **Use Nimi AI on Demand (`AI Research Librarian`)**:
-  - **Synthesize Literature Review & Research Gaps**: Generate a structured literature review memo grounded in your selected collection's papers with inline `(Author, Year)` citations and save it directly into your library in one click.
-  - **Parse Raw Citation / Abstract**: Turn an unstructured citation string, reference list entry, or paper abstract into a structured Zotero reference item ready to save into your collection.
-- **Share References Across Nimi Apps (`io.github.nimiplatform.zotero.references.v1`)**: When enabled in Nimi Home Integrations, authorized local Nimi apps can list library references (`references.list`) and export BibTeX or formatted citations (`references.export_bibtex`).
+- **Connect to Zotero 7 Desktop Local API (`http://127.0.0.1:23119`)**: Enable *Settings → Advanced → “Allow other applications on this computer to communicate with Zotero”* in Zotero 7 Desktop, then connect through the loopback-allowlisted desktop proxy to browse real collections (`/api/users/0/collections`), bibliographic items (`/items`), child notes/attachments (`/items/<key>/children`), and inspect attached PDF/text files (`/items/<key>/file`).
+- **Connect to Zotero Web API v3 (`https://api.zotero.org`)**: Authenticate with your Zotero numeric User ID and Personal API Key (`Zotero-API-Version: 3`, `Zotero-API-Key`) protected by OS `safeStorage` in the main-process proxy. Read collections, items, child notes, and attachments (including signed file downloads without leaking your API key to redirect hosts), and push new or updated reading notes back with `If-Unmodified-Since-Version` concurrency protection.
+- **Work Offline with Real BibTeX, CSL-JSON, and RIS**: Import `.bib`, `.json` (CSL-JSON), or `.ris` files directly by file picker, paste, or drag-and-drop; format APA 7th, IEEE, Chicago, MLA 9th, and BibTeX bibliographies; and export clean BibTeX, CSL-JSON, or RIS archives anytime without needing an account.
+- **Use Nimi AI on Demand (`AI Research Librarian`)**: Synthesize literature reviews grounded in your active collection and inspected attachment excerpts with inline `(Author, Year)` citations, or parse raw citations and abstracts into structured Zotero items. API keys are scrubbed and never sent to AI prompts.
+- **Share References Across Nimi Apps (`io.github.nimiplatform.zotero.references.v1`)**: Authorized local Nimi apps can list library references (`references.list`) and export BibTeX or formatted citations (`references.export_bibtex`).
 
 ## Setup and sign-in
 
-- No sign-in or Nimi PC connection is required to browse collections, add or edit references, take reading notes, create highlight annotations, format APA/IEEE/Chicago/MLA/BibTeX citations, or import and export `.bib`, `.ris`, and CSL-JSON files.
-- Connecting to Nimi PC is requested only on demand when you invoke the **AI Research Librarian** (`research_librarian` text slot). Model selection is managed in Nimi Center, and cross-app integration permissions are managed under Nimi Home Integrations.
+- No Nimi sign-in is required to connect to Zotero 7 Local API, connect to Zotero Web API v3, or work with offline BibTeX / CSL-JSON / RIS libraries.
+- Connecting to Nimi PC is requested only on demand when invoking the **AI Research Librarian** (`research_librarian` text slot).
 
-## Data and storage
+## Data, credentials, and privacy
 
-- All references, nested collections, color-coded tags, reading notes, passage annotations, and citation style preferences are stored locally in your browser's `localStorage` and remain private on your device.
-- This app does not connect to zotero.org cloud sync servers or transmit analytics or telemetry to external publishers.
-- When you invoke the **AI Research Librarian**, only your prompt and the metadata/abstracts of references in the selected collection (or the raw citation text you paste) are sent to your selected Nimi Runtime model.
+- **API Key Protection**: In Desktop, your `Zotero-API-Key` is encrypted via Electron `safeStorage` inside the Nimi Host profile (`zotero-companion/connection.json`, atomic `0600` writes) and injected solely by the origin-allowlisted main-process proxy. If OS encryption is unavailable, the key stays in session-only memory and is never written in plaintext.
+- **Revocation & Account Isolation**: Remote Zotero collections/items are never cached into unencrypted browser `localStorage`. On disconnect, Nimi sign-out, access revocation (`snapshot.revoked`), or account switch, in-flight requests and AI streams abort immediately, credentials and loaded remote data are cleared, while your offline local BibTeX library stays intact on your device.
 
 ## Limits and help
 
-- This local-first web adaptation focuses on metadata management, real BibTeX/RIS/CSL-JSON parsing, built-in APA 7th/IEEE/Chicago/MLA 9th/BibTeX formatting, notes, and highlight annotations directly in-browser; binary PDF full-text storage, Zotero cloud sync, browser connectors, and desktop word-processor plugins are not included.
-- AI-generated literature reviews and parsed citations are produced by your configured Nimi model—verify DOIs, page numbers, author spellings, and scholarly claims against primary sources before citing in publications.
+- Zotero 7 Local API (`127.0.0.1:23119`) is upstream read-only; creating or updating notes remotely requires connecting via Zotero Web API v3 with a write-enabled Personal API Key.
+- AI-generated literature reviews and parsed citations are produced by your configured Nimi model—verify DOIs, page numbers, author spellings, and scholarly claims against primary sources before citing.
 - Adapted under the GNU Affero General Public License v3.0 (AGPL-3.0) from [Zotero](https://www.zotero.org/) by the Corporation for Digital Scholarship and Zotero contributors. Report Nimi adaptation issues at [nimiplatform/zotero](https://github.com/nimiplatform/zotero/issues).

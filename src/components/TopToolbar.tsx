@@ -1,4 +1,5 @@
 import {
+  Database,
   Download,
   Monitor,
   Moon,
@@ -9,18 +10,26 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ZOT_ITEM_TYPE_LABELS, ZOT_ITEM_TYPES, type ZotItemType, type ZotThemeMode } from '@/core/types';
+import {
+  ZOT_ITEM_TYPE_LABELS,
+  ZOT_ITEM_TYPES,
+  type ZotItemType,
+  type ZotLibrarySource,
+  type ZotThemeMode,
+} from '@/core/types';
 import { ZoteroLogo } from './ZoteroLogo';
 
 export interface TopToolbarProps {
   readonly totalItems: number;
   readonly visibleItems: number;
+  readonly librarySource: ZotLibrarySource;
   readonly searchQuery: string;
   readonly itemTypeFilter: ZotItemType | 'all';
   readonly theme: ZotThemeMode;
   readonly onSearchChange: (value: string) => void;
   readonly onItemTypeFilterChange: (value: ZotItemType | 'all') => void;
   readonly onNewReference: (itemType: ZotItemType) => void;
+  readonly onOpenConnection: () => void;
   readonly onOpenImport: () => void;
   readonly onOpenExport: () => void;
   readonly onCycleTheme: () => void;
@@ -30,12 +39,14 @@ export interface TopToolbarProps {
 export function TopToolbar({
   totalItems,
   visibleItems,
+  librarySource,
   searchQuery,
   itemTypeFilter,
   theme,
   onSearchChange,
   onItemTypeFilterChange,
   onNewReference,
+  onOpenConnection,
   onOpenImport,
   onOpenExport,
   onCycleTheme,
@@ -43,6 +54,12 @@ export function TopToolbar({
 }: TopToolbarProps) {
   const themeLabel =
     theme === 'auto' ? 'Theme: Auto' : theme === 'dark' ? 'Theme: Dark' : 'Theme: Light';
+  const sourceLabel =
+    librarySource === 'zotero-local-api'
+      ? 'Local API'
+      : librarySource === 'zotero-web-api'
+        ? 'Web API v3'
+        : 'Connect Zotero';
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--zot-border)] bg-[var(--zot-surface)] px-3">
@@ -63,6 +80,21 @@ export function TopToolbar({
       {/* Primary scholarly actions + Full-text search */}
       <div className="flex flex-1 items-center justify-center gap-2 max-w-3xl">
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="zot-connect-btn"
+            onClick={onOpenConnection}
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+              librarySource !== 'offline-local'
+                ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                : 'border-[var(--zot-border)] bg-[var(--zot-surface)] text-[var(--zot-text-secondary)] hover:bg-[var(--zot-surface-hover)]'
+            }`}
+            title="Connect Zotero 7 Desktop Local API or Zotero Web API v3"
+          >
+            <Database className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">{sourceLabel}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onNewReference('journalArticle')}

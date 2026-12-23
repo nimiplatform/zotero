@@ -1,6 +1,7 @@
 import type { NimiLocalAppTextMessage } from '@nimiplatform/sdk/app';
 import { createZotId, generateCiteKey, parseSingleCreatorName } from '@/core/bibtex';
 import { formatInTextCitation } from '@/core/citations';
+import { scrubZoteroSecrets } from '@/core/zotero-api';
 import type {
   ZotAnnotation,
   ZotCreator,
@@ -166,18 +167,28 @@ export function buildLiteratureReviewMessages(
   userPrompt: string,
   collectionName: string,
   references: readonly ZotReference[],
+  activeApiKey?: string | null,
 ): readonly NimiLocalAppTextMessage[] {
   const groundedRefs = references.slice(0, 14).map((ref) => ({
     citeKey: ref.citeKey,
     inText: formatInTextCitation(ref),
-    title: ref.title,
+    title: scrubZoteroSecrets(ref.title, activeApiKey),
     authors: ref.creators.map((c) => `${c.firstName} ${c.lastName}`.trim()),
     year: ref.year,
     venue: ref.venue,
     doi: ref.doi ?? null,
     tags: ref.tags,
-    abstract: ref.abstractNote.slice(0, 320),
-    highlights: ref.annotations.slice(0, 2).map((a) => `${a.quote} (${a.page})`),
+    abstract: scrubZoteroSecrets(ref.abstractNote.slice(0, 320), activeApiKey),
+    highlights: ref.annotations
+      .slice(0, 2)
+      .map((a) => scrubZoteroSecrets(`${a.quote} (${a.page})`, activeApiKey)),
+    attachments: (ref.attachments ?? []).slice(0, 2).map((att) => ({
+      filename: att.filename,
+      contentType: att.contentType,
+      ...(att.textExcerpt
+        ? { excerpt: scrubZoteroSecrets(att.textExcerpt.slice(0, 240), activeApiKey) }
+        : {}),
+    })),
   }));
 
   const systemPrompt = [
@@ -199,10 +210,11 @@ export function buildLiteratureReviewMessages(
     'Escape newlines inside JSON strings as \\n.',
   ].join('\n');
 
+  const safePrompt = scrubZoteroSecrets(userPrompt.trim(), activeApiKey);
   const userMessage = [
     `Active Collection: ${collectionName}`,
     '',
-    `Researcher Request:\n${userPrompt.trim()}`,
+    `Researcher Request:\n${safePrompt}`,
     '',
     `Grounded Collection References (${groundedRefs.length}):\n${JSON.stringify(groundedRefs, null, 2)}`,
   ].join('\n');
@@ -219,6 +231,7 @@ export function buildLiteratureReviewMessages(
 export function buildParseCitationMessages(
   rawInput: string,
   collectionName: string,
+  activeApiKey?: string | null,
 ): readonly NimiLocalAppTextMessage[] {
   const systemPrompt = [
     'You are the Zotero AI Research Librarian & Bibliographic Metadata Parser.',
@@ -249,10 +262,11 @@ export function buildParseCitationMessages(
     'Omit or leave empty any metadata field not evidenced by the input. Escape newlines as \\n.',
   ].join('\n');
 
+  const safeInput = scrubZoteroSecrets(rawInput.trim(), activeApiKey);
   const userMessage = [
     `Target Collection: ${collectionName}`,
     '',
-    `Raw Citation / Abstract Input:\n${rawInput.trim()}`,
+    `Raw Citation / Abstract Input:\n${safeInput}`,
   ].join('\n');
 
   return [

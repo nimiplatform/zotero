@@ -512,26 +512,25 @@ export function attachZoteroReferencesIntegrationProvider(
       });
   };
 
-  const onScopeChange = (event: Event): void => {
-    const detail = (event as CustomEvent<{ scope?: NimiAppScope | null }>).detail;
-    startForScope(detail?.scope ?? null);
+  const syncFromShell = (shell: NimiShellElement): void => {
+    const snapshot = shell.snapshot;
+    const scope =
+      snapshot && !snapshot.revoked ? snapshot.view?.scope ?? null : null;
+    startForScope(scope);
   };
 
-  const onDisconnected = (): void => {
-    stopCurrent();
-  };
-
-  const onRevoked = (): void => {
-    stopCurrent();
+  const onSnapshotEvent = (): void => {
+    if (boundShell) {
+      syncFromShell(boundShell);
+    }
   };
 
   const bind = (shell: NimiShellElement): void => {
     if (disposed || boundShell === shell) return;
     boundShell = shell;
-    shell.addEventListener('nimi:scope-change', onScopeChange);
-    shell.addEventListener('nimi:disconnected', onDisconnected);
-    shell.addEventListener('nimi:revoked', onRevoked);
-    startForScope(shell.scope);
+    shell.addEventListener('nimi:ready', onSnapshotEvent);
+    shell.addEventListener('nimi:state-change', onSnapshotEvent);
+    syncFromShell(shell);
   };
 
   const immediate = options.shell ?? getNimiShell();
@@ -547,9 +546,8 @@ export function attachZoteroReferencesIntegrationProvider(
     disposed = true;
     stopCurrent();
     if (boundShell) {
-      boundShell.removeEventListener('nimi:scope-change', onScopeChange);
-      boundShell.removeEventListener('nimi:disconnected', onDisconnected);
-      boundShell.removeEventListener('nimi:revoked', onRevoked);
+      boundShell.removeEventListener('nimi:ready', onSnapshotEvent);
+      boundShell.removeEventListener('nimi:state-change', onSnapshotEvent);
       boundShell = null;
     }
   };

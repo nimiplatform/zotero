@@ -100,11 +100,31 @@ export interface ZotCreator {
 
 export interface ZotNote {
   readonly id: string;
+  readonly zoteroKey?: string;
+  readonly zoteroVersion?: number;
+  readonly parentItem?: string;
   readonly title: string;
   readonly content: string;
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly aiGenerated?: boolean;
+}
+
+export interface ZotAttachment {
+  readonly id: string;
+  readonly zoteroKey: string;
+  readonly parentItem?: string;
+  readonly title: string;
+  readonly filename: string;
+  readonly contentType: string;
+  readonly linkMode: string;
+  readonly md5?: string;
+  readonly mtime?: number;
+  readonly version?: number;
+  readonly sizeBytes?: number;
+  readonly textExcerpt?: string;
+  readonly pdfHeaderValid?: boolean;
+  readonly pdfVersion?: string;
 }
 
 export interface ZotAnnotation {
@@ -118,6 +138,8 @@ export interface ZotAnnotation {
 
 export interface ZotCollection {
   readonly id: string;
+  readonly zoteroKey?: string;
+  readonly zoteroVersion?: number;
   readonly name: string;
   readonly parentId: string | null;
   readonly createdAt: string;
@@ -125,6 +147,9 @@ export interface ZotCollection {
 
 export interface ZotReference {
   readonly id: string;
+  readonly zoteroKey?: string;
+  readonly zoteroVersion?: number;
+  readonly parentItem?: string;
   readonly citeKey: string;
   readonly itemType: ZotItemType;
   readonly title: string;
@@ -144,6 +169,7 @@ export interface ZotReference {
   readonly collectionIds: readonly string[];
   readonly tags: readonly string[];
   readonly notes: readonly ZotNote[];
+  readonly attachments?: readonly ZotAttachment[];
   readonly annotations: readonly ZotAnnotation[];
   readonly starred?: boolean;
   readonly dateAdded: string;
@@ -153,9 +179,12 @@ export interface ZotReference {
 export type ZotSortField = 'title' | 'creator' | 'year' | 'itemType' | 'venue' | 'dateAdded';
 export type ZotSortDirection = 'asc' | 'desc';
 export type ZotThemeMode = 'auto' | 'light' | 'dark';
+export type ZotLibrarySource = 'offline-local' | 'zotero-local-api' | 'zotero-web-api';
 
 export interface ZotLibrary {
   readonly version: 1;
+  readonly source?: ZotLibrarySource;
+  readonly libraryVersion?: number | null;
   readonly collections: readonly ZotCollection[];
   readonly items: readonly ZotReference[];
   readonly tagColors: Readonly<Record<string, string>>;

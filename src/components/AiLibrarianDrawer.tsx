@@ -33,6 +33,8 @@ export interface AiLibrarianDrawerProps {
   readonly activeCollectionName: string;
   readonly activeCollectionId: string | null;
   readonly groundedReferences: readonly ZotReference[];
+  readonly activeApiKey?: string | null;
+  readonly resetNonce?: number;
   readonly requireRuntimeFn?: RequireRuntimeFn;
   readonly onSaveReference: (reference: ZotReference) => void;
   readonly onClose: () => void;
@@ -43,6 +45,8 @@ export function AiLibrarianDrawer({
   activeCollectionName,
   activeCollectionId,
   groundedReferences,
+  activeApiKey,
+  resetNonce = 0,
   requireRuntimeFn,
   onSaveReference,
   onClose,
@@ -62,6 +66,17 @@ export function AiLibrarianDrawer({
       setRunning(false);
     }
   }, [open]);
+
+  // Immediately abort & clear AI outputs on Nimi revocation, sign-out, or account switch
+  useEffect(() => {
+    if (resetNonce === 0) return;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setRunning(false);
+    setStreamPreview('');
+    setParsedDraft(null);
+    setErrorMessage(null);
+  }, [resetNonce]);
 
   if (!open) return null;
 
@@ -103,8 +118,13 @@ export function AiLibrarianDrawer({
 
     const messages =
       mode === 'literature-review'
-        ? buildLiteratureReviewMessages(trimmed, activeCollectionName, groundedReferences)
-        : buildParseCitationMessages(trimmed, activeCollectionName);
+        ? buildLiteratureReviewMessages(
+            trimmed,
+            activeCollectionName,
+            groundedReferences,
+            activeApiKey,
+          )
+        : buildParseCitationMessages(trimmed, activeCollectionName, activeApiKey);
 
     const result = await streamResearchLibrarianTurn({
       feature: 'AI Research Librarian',

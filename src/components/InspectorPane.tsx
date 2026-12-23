@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import {
   Check,
+  CloudUpload,
   Copy,
   ExternalLink,
+  FileSearch,
   Highlighter,
   Info,
+  Paperclip,
   Plus,
   RefreshCw,
   Sparkles,
@@ -21,6 +24,7 @@ import {
   ZOT_ITEM_TYPES,
   ZOT_TAG_PALETTE,
   type ZotAnnotation,
+  type ZotAttachment,
   type ZotCollection,
   type ZotCreator,
   type ZotHighlightColor,
@@ -29,7 +33,7 @@ import {
   type ZotReference,
 } from '@/core/types';
 
-export type InspectorTab = 'info' | 'notes' | 'annotations' | 'tags';
+export type InspectorTab = 'info' | 'notes' | 'attachments' | 'annotations' | 'tags';
 
 export interface InspectorPaneProps {
   readonly item: ZotReference | null;
@@ -37,10 +41,13 @@ export interface InspectorPaneProps {
   readonly tagColors: Readonly<Record<string, string>>;
   readonly activeTab: InspectorTab;
   readonly isDark: boolean;
+  readonly canPushRemoteNotes?: boolean;
   readonly onTabChange: (tab: InspectorTab) => void;
   readonly onUpdateItem: (id: string, patch: Partial<ZotReference>) => void;
   readonly onDeleteItem: (id: string) => void;
   readonly onSetTagColor: (tag: string, color: string) => void;
+  readonly onInspectAttachment?: (itemId: string, attachment: ZotAttachment) => Promise<void>;
+  readonly onPushNoteToZotero?: (item: ZotReference, note: ZotNote) => Promise<void>;
 }
 
 const HIGHLIGHT_COLORS: readonly ZotHighlightColor[] = ['yellow', 'red', 'green', 'blue', 'purple'];
@@ -51,10 +58,13 @@ export function InspectorPane({
   tagColors,
   activeTab,
   isDark,
+  canPushRemoteNotes = false,
   onTabChange,
   onUpdateItem,
   onDeleteItem,
   onSetTagColor,
+  onInspectAttachment,
+  onPushNoteToZotero,
 }: InspectorPaneProps) {
   const [highlightFilter, setHighlightFilter] = useState<ZotHighlightColor | 'all'>('all');
   const [newHighlightColor, setNewHighlightColor] = useState<ZotHighlightColor>('yellow');
@@ -63,6 +73,8 @@ export function InspectorPane({
   const [newHighlightComment, setNewHighlightComment] = useState('');
   const [newTagInput, setNewTagInput] = useState('');
   const [copiedNoteId, setCopiedNoteId] = useState<string | null>(null);
+  const [loadingAttachmentKey, setLoadingAttachmentKey] = useState<string | null>(null);
+  const [pushingNoteId, setPushingNoteId] = useState<string | null>(null);
 
   if (!item) {
     return (
@@ -209,9 +221,16 @@ export function InspectorPane({
       ? item.annotations
       : item.annotations.filter((a) => a.color === highlightFilter);
 
+  const attachments = item.attachments ?? [];
   const tabs: readonly { id: InspectorTab; label: string; count?: number; icon: React.ReactNode }[] =
     [
       { id: 'info', label: 'Info', icon: <Info className="h-3.5 w-3.5" /> },
+      {
+        id: 'attachments',
+        label: 'Files',
+        count: attachments.length,
+        icon: <Paperclip className="h-3.5 w-3.5" />,
+      },
       {
         id: 'notes',
         label: 'Notes',
@@ -238,13 +257,14 @@ export function InspectorPane({
       className="flex w-80 xl:w-96 shrink-0 flex-col border-l border-[var(--zot-border)] bg-[var(--zot-surface)]"
     >
       {/* Tab bar */}
-      <div className="flex items-center border-b border-[var(--zot-border)] bg-[var(--zot-sidebar)] px-1.5 pt-1.5">
+      <div className="flex items-center overflow-x-auto border-b border-[var(--zot-border)] bg-[var(--zot-sidebar)] px-1.5 pt-1.5">
         {tabs.map((tab) => {
           const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
+              data-testid={`zot-tab-${tab.id}`}
               onClick={() => onTabChange(tab.id)}
               className={`inline-flex items-center gap-1 rounded-t-md border-b-2 px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 active
@@ -537,6 +557,80 @@ export function InspectorPane({
           </>
         )}
 
+        {activeTab === 'attachments' && (
+          <div className="space-y-3" data-testid="zot-attachments-pane">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[var(--zot-text-secondary)]">
+                Zotero Attachments ({attachments.length})
+              </span>
+            </div>
+
+            {attachments.length === 0 ? (
+              <p className="rounded-md border border-dashed border-[var(--zot-border)] p-4 text-center text-[11px] text-[var(--zot-muted)]">
+                No child attachments found for this item. Connect to Zotero 7 Local API or Zotero
+                Web API v3 to inspect PDF and text attachments.
+              </p>
+            ) : (
+              attachments.map((att) => {
+                const isLoading = loadingAttachmentKey === att.zoteroKey;
+                return (
+                  <div
+                    key={att.id}
+                    data-testid={`zot-attachment-${att.zoteroKey}`}
+                    className="space-y-2 rounded-md border border-[var(--zot-border)] bg-[var(--zot-bg)] p-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-[var(--zot-text)]">
+                          {att.title}
+                        </div>
+                        <div className="font-mono text-[10px] text-[var(--zot-muted)] truncate">
+                          {att.filename} · {att.contentType}
+                          {typeof att.sizeBytes === 'number' ? ` · ${att.sizeBytes} B` : ''}
+                        </div>
+                      </div>
+                      {onInspectAttachment && (
+                        <button
+                          type="button"
+                          disabled={isLoading}
+                          data-testid={`zot-inspect-att-${att.zoteroKey}`}
+                          onClick={async () => {
+                            setLoadingAttachmentKey(att.zoteroKey);
+                            try {
+                              await onInspectAttachment(item.id, att);
+                            } finally {
+                              setLoadingAttachmentKey(null);
+                            }
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--zot-accent)] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[var(--zot-accent-hover)] disabled:opacity-60 cursor-pointer"
+                        >
+                          <FileSearch className="h-3 w-3" />
+                          <span>{isLoading ? 'Loading…' : 'Inspect File'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {att.pdfHeaderValid && (
+                      <div className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                        Verified PDF {att.pdfVersion ? `v${att.pdfVersion}` : ''}
+                      </div>
+                    )}
+
+                    {att.textExcerpt && (
+                      <pre
+                        data-testid={`zot-att-excerpt-${att.zoteroKey}`}
+                        className="max-h-48 overflow-auto rounded border border-[var(--zot-border)] bg-[var(--zot-surface)] p-2 font-mono text-[11px] leading-relaxed text-[var(--zot-text-secondary)] whitespace-pre-wrap"
+                      >
+                        {att.textExcerpt}
+                      </pre>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
         {activeTab === 'notes' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -577,6 +671,26 @@ export function InspectorPane({
                         <Sparkles className="h-2.5 w-2.5" />
                         AI
                       </span>
+                    )}
+                    {canPushRemoteNotes && item.zoteroKey && onPushNoteToZotero && (
+                      <button
+                        type="button"
+                        disabled={pushingNoteId === note.id}
+                        data-testid={`zot-push-note-${note.id}`}
+                        title="Sync this note to Zotero Web API v3 (with If-Unmodified-Since-Version guard)"
+                        onClick={async () => {
+                          setPushingNoteId(note.id);
+                          try {
+                            await onPushNoteToZotero(item, note);
+                          } finally {
+                            setPushingNoteId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-[var(--zot-border)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--zot-accent)] hover:border-[var(--zot-accent)] disabled:opacity-50 cursor-pointer"
+                      >
+                        <CloudUpload className="h-3 w-3" />
+                        <span>{pushingNoteId === note.id ? 'Syncing…' : 'Sync'}</span>
+                      </button>
                     )}
                     <button
                       type="button"

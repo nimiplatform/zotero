@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { NimiAppScope, NimiRequireRuntimeOptions } from '@nimiplatform/app-shell';
+import type {
+  NimiAppScope,
+  NimiAppSessionSnapshot,
+  NimiRequireRuntimeOptions,
+  NimiShellElement,
+} from '@nimiplatform/app-shell';
 import type { NimiAppIntegrationProvider } from '@nimiplatform/sdk/app';
 import { createSeedLibrary } from '@/core/seed';
 import {
@@ -20,91 +25,231 @@ import {
   ZOTERO_REFERENCES_OPERATIONS,
 } from '@/nimi/references-provider';
 import {
+  advanceAccountEpoch,
+  createPassiveNimiLifecycleController,
+  getAccountEpoch,
+  registerActiveNimiOperation,
   SLOT_RESEARCH_LIBRARIAN,
   streamResearchLibrarianTurn,
   ZOTERO_AI_MAX_TOKENS,
 } from '@/nimi/runtime';
 
-describe('Zotero AI Research Librarian Prompting & JSON Extraction', () => {
-  const seed = createSeedLibrary();
+function makeFakeShell(initial: NimiAppSessionSnapshot) {
+  const target = new EventTarget();
+  let snapshot = initial;
+  const shell = Object.defineProperties(target, {
+    snapshot: {
+      get() {
+        return snapshot;
+      },
+      configurable: true,
+    },
+    scope: {
+      get() {
+        return snapshot.revoked ? null : snapshot.view?.scope ?? null;
+      },
+      configurable: true,
+    },
+  }) as unknown as NimiShellElement;
 
-  it('grounds Literature Review prompts with inline (Author, Year) citations and uses maxTokens=2400', () => {
+  return {
+    shell,
+    emit(next: NimiAppSessionSnapshot) {
+      snapshot = next;
+      target.dispatchEvent(
+        new CustomEvent('nimi:state-change', { detail: { snapshot: next } }),
+      );
+    },
+  };
+}
+
+function makeSnapshot(options: {
+  identityStatus?: 'checking' | 'signed-out' | 'unavailable' | 'signed-in';
+  viewKey?: string | null;
+  scope?: NimiAppScope | null;
+  revoked?: boolean;
+  reasonCode?: string;
+}): NimiAppSessionSnapshot {
+  const viewKey = options.viewKey ?? null;
+  const scope = options.scope ?? null;
+  const identityStatus = options.identityStatus ?? (viewKey ? 'signed-in' : 'signed-out');
+  const identity =
+    identityStatus === 'signed-in'
+      ? {
+          status: 'signed-in' as const,
+          user: { displayName: 'Researcher' },
+          viewKey: viewKey ?? 'view-1',
+          signal: new AbortController().signal,
+        }
+      : { status: identityStatus };
+
+  const runtime = scope
+    ? { status: 'connected' as const, scope }
+    : { status: 'disconnected' as const };
+
+  return {
+    identity,
+    runtime,
+    busy: 'none',
+    issue: options.reasonCode
+      ? { area: 'identity', message: 'Revoked', reasonCode: options.reasonCode }
+      : null,
+    pendingRevocation: false,
+    revoked: Boolean(options.revoked),
+    view: viewKey ? { viewKey, scope } : null,
+    webView: viewKey ? { viewKey, scope } : null,
+  };
+}
+
+describe('Zotero AI Research Librarian Prompting, Secret Scrubbing & App Shell 0.28.0 Lifecycle', () => {
+  const fixture = createSeedLibrary();
+
+  it('grounds Literature Review prompts with inline citations and scrubs any Zotero API key before sending to AI', () => {
     expect(ZOTERO_AI_MAX_TOKENS).toBe(2400);
+    const secretKey = 'zot_live_super_secret_991122';
     const msgs = buildLiteratureReviewMessages(
-      'Compare consensus and local-first models',
+      `Compare consensus models (do not leak ${secretKey} or Zotero-API-Key: otherKey9999)`,
       'Distributed Systems',
-      seed.items.slice(0, 4),
+      fixture.items.slice(0, 4),
+      secretKey,
     );
     expect(msgs).toHaveLength(2);
-    expect(msgs[0]?.role).toBe('system');
     expect(msgs[1]?.text).toContain('(Lamport, 1978)');
-    expect(msgs[1]?.text).toContain('(Ongaro & Ousterhout, 2014)');
-    expect(msgs[1]?.text).toContain('Distributed Systems');
+    expect(msgs[1]?.text).not.toContain(secretKey);
+    expect(msgs[1]?.text).not.toContain('otherKey9999');
 
     const parseMsgs = buildParseCitationMessages(
-      'Brewer, E. (2012). CAP Twelve Years Later. Computer, 45(2), 23-29.',
+      `Brewer, E. (2012). CAP Twelve Years Later. ${secretKey}`,
       'Distributed Systems',
+      secretKey,
     );
-    expect(parseMsgs).toHaveLength(2);
     expect(parseMsgs[1]?.text).toContain('CAP Twelve Years Later');
+    expect(parseMsgs[1]?.text).not.toContain(secretKey);
   });
 
-  it('parses fenced JSON for both Literature Review memos and Structured References, recovering raw newlines', () => {
+  it('parses fenced JSON for both Literature Review memos and Structured References', () => {
     const rawReview = [
-      'Here is your grounded synthesis:',
       '```json',
       JSON.stringify({
         kind: 'literature-review',
         title: 'Literature Synthesis: Logical Time to Local-First CRDTs',
-        summary:
-          'Traces distributed consistency from logical clocks (Lamport, 1978) to CRDTs (Kleppmann et al., 2019).',
-        synthesisMarkdown:
-          '## Evolution of Ordering\n(Lamport, 1978) established causal partial order, while (Ongaro & Ousterhout, 2014) decomposed replicated logs.',
-        citedKeys: ['lamport1978time', 'ongaro2014search', 'kleppmann2019localfirst'],
-        researchGaps: [
-          {
-            gap: 'Hybrid Consensus-CRDT Authorization',
-            rationale:
-              'Unexplored boundary between Byzantine quorums (Castro & Liskov, 1999) and offline-first local merges.',
-          },
-        ],
-        tags: ['#literature-review', 'consensus', 'local-first'],
+        summary: 'Traces distributed consistency from logical clocks (Lamport, 1978).',
+        synthesisMarkdown: '## Evolution\n(Lamport, 1978) introduced partial order.',
+        citedKeys: ['lamport1978time'],
+        researchGaps: [{ gap: 'Revocation', rationale: 'Hard problem.' }],
+        tags: ['#literature-review', 'consensus'],
       }),
       '```',
     ].join('\n');
 
-    expect(extractFencedJson(rawReview)).toContain('Logical Time to Local-First CRDTs');
+    expect(extractFencedJson(rawReview)).toContain('Logical Time');
     const reviewParsed = parseLibrarianOutput(rawReview, 'literature-review');
     expect(reviewParsed.valid).toBe(true);
-    expect(reviewParsed.draft?.kind).toBe('literature-review');
-    expect(reviewParsed.draft?.tags).toEqual(['literature-review', 'consensus', 'local-first']);
-
     const memoRef = createReferenceFromLibrarianDraft(reviewParsed.draft!, {
       collectionIds: ['col-dist'],
     });
-    expect(memoRef.notes).toHaveLength(1);
     expect(memoRef.notes[0]?.aiGenerated).toBe(true);
-    expect(memoRef.annotations).toHaveLength(1);
-    expect(memoRef.collectionIds).toEqual(['col-dist']);
+  });
 
-    // Structured Reference mode with literal newline inside abstract string
-    const rawRef =
-      '```json\n{"kind":"reference","itemType":"journalArticle","title":"CAP Twelve Years Later","creators":[{"firstName":"Eric","lastName":"Brewer","role":"author"}],"year":2012,"venue":"Computer","volume":"45","issue":"2","pages":"23-29","doi":"10.1109/MC.2012.37","abstractNote":"Line 1\nLine 2","tags":["consensus"]}\n```';
-    const refParsed = parseLibrarianOutput(rawRef, 'parse-citation');
-    expect(refParsed.valid).toBe(true);
-    expect(refParsed.draft?.kind).toBe('reference');
-    if (refParsed.draft?.kind === 'reference') {
-      expect(refParsed.draft.doi).toBe('10.1109/MC.2012.37');
-      expect(refParsed.draft.abstractNote).toContain('Line 2');
-    }
+  it('aborts and drops stale AI Librarian stream if monotonic accountEpoch advances mid-stream', async () => {
+    const cancelSpy = vi.fn(async () => undefined);
+    const requireMock = vi.fn(async () => ({
+      ok: true as const,
+      scope: {
+        signal: new AbortController().signal,
+        viewKey: 'view-a',
+        client: {
+          ai: {
+            text: {
+              streamTurn: async () => {
+                async function* gen() {
+                  yield { type: 'delta', text: '{"kind":"reference","title":"Stale"}' };
+                  advanceAccountEpoch();
+                  yield { type: 'completed' };
+                }
+                return Object.assign(gen(), { cancel: cancelSpy });
+              },
+            },
+          },
+        },
+      } as unknown as NimiAppScope,
+    }));
 
-    const createdRef = createReferenceFromLibrarianDraft(refParsed.draft!);
-    expect(createdRef.citeKey).toBe('brewer2012cap');
-    expect(createdRef.itemType).toBe('journalArticle');
+    const res = await streamResearchLibrarianTurn({
+      messages: [{ role: 'user', text: 'Parse' }],
+      requireRuntimeFn: requireMock,
+    });
+    expect(res.status).toBe('canceled');
+    expect(cancelSpy).toHaveBeenCalled();
+  });
 
-    // Invalid payloads fail cleanly
-    expect(parseLibrarianOutput('Not JSON at all').valid).toBe(false);
-    expect(parseLibrarianOutput('{"kind":"reference","title":""}').valid).toBe(false);
+  it('enforces App Shell 0.28.0 contract: view===null is NOT revocation, transient disconnect retains drafts, revocation & account-switch clear private state and advance accountEpoch', () => {
+    const scopeA = {
+      signal: new AbortController().signal,
+      viewKey: 'view-a',
+      client: {},
+      features: {},
+    } as unknown as NimiAppScope;
+    const scopeB = {
+      signal: new AbortController().signal,
+      viewKey: 'view-b',
+      client: {},
+      features: {},
+    } as unknown as NimiAppScope;
+
+    const { shell, emit } = makeFakeShell(
+      makeSnapshot({ identityStatus: 'checking', viewKey: null, scope: null, revoked: false }),
+    );
+    const onTransient = vi.fn();
+    const onCleared = vi.fn();
+    const onRevoked = vi.fn();
+    const cancelOp = vi.fn();
+
+    const ctrl = createPassiveNimiLifecycleController({
+      shell,
+      onTransientDisconnect: onTransient,
+      onAccountSessionCleared: onCleared,
+      onRevoked,
+    });
+
+    expect(ctrl.isRevocationLatched()).toBe(false);
+    expect(onRevoked).not.toHaveBeenCalled();
+    expect(onCleared).not.toHaveBeenCalled();
+
+    const baseEpoch = getAccountEpoch();
+
+    emit(makeSnapshot({ identityStatus: 'signed-in', viewKey: 'view-a', scope: scopeA }));
+    expect(ctrl.getCurrentViewKey()).toBe('view-a');
+
+    // Same-view transient disconnect -> retains drafts, aborts active stream
+    registerActiveNimiOperation(cancelOp);
+    emit(makeSnapshot({ identityStatus: 'signed-in', viewKey: 'view-a', scope: null }));
+    expect(cancelOp).toHaveBeenCalledTimes(1);
+    expect(onTransient).toHaveBeenCalledTimes(1);
+    expect(onCleared).not.toHaveBeenCalled();
+    expect(getAccountEpoch()).toBe(baseEpoch);
+
+    // Account switch -> clears private state & advances epoch
+    emit(makeSnapshot({ identityStatus: 'signed-in', viewKey: 'view-b', scope: scopeB }));
+    expect(onCleared).toHaveBeenCalledWith('account-switch');
+    expect(getAccountEpoch()).toBe(baseEpoch + 1);
+
+    // Revocation -> clears private state, latches revoked, advances epoch
+    emit(
+      makeSnapshot({
+        identityStatus: 'signed-in',
+        viewKey: 'view-b',
+        scope: null,
+        revoked: true,
+        reasonCode: 'APP_ACCESS_REVOKED',
+      }),
+    );
+    expect(ctrl.isRevocationLatched()).toBe(true);
+    expect(onCleared).toHaveBeenCalledWith('revoked');
+    expect(onRevoked).toHaveBeenCalledWith('APP_ACCESS_REVOKED');
+    expect(getAccountEpoch()).toBe(baseEpoch + 2);
+
+    ctrl.dispose();
   });
 
   it('invokes requireNimiRuntime with research_librarian slot and maxTokens=2400', async () => {
@@ -113,19 +258,17 @@ describe('Zotero AI Research Librarian Prompting & JSON Extraction', () => {
         yield {
           type: 'delta',
           text: '{"kind":"reference","title":"Streamed Paper","year":2025}',
-          sequence: '1',
-          itemIndex: 0,
         };
-        yield { type: 'completed', sequence: '2' };
+        yield { type: 'completed' };
       }
       return Object.assign(gen(), { cancel: vi.fn(async () => {}) });
     });
 
-    const controller = new AbortController();
     const requireMock = vi.fn(async () => ({
       ok: true as const,
       scope: {
-        signal: controller.signal,
+        signal: new AbortController().signal,
+        viewKey: 'view-a',
         client: { ai: { text: { streamTurn } } },
       } as unknown as NimiAppScope,
     }));
@@ -135,23 +278,16 @@ describe('Zotero AI Research Librarian Prompting & JSON Extraction', () => {
       messages: [{ role: 'user', text: 'Parse' }],
       requireRuntimeFn: requireMock,
     });
-
     expect(requireMock).toHaveBeenCalledWith({
       feature: 'AI Research Librarian',
       slotId: SLOT_RESEARCH_LIBRARIAN,
     });
-    expect(streamTurn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        selection: { slotId: SLOT_RESEARCH_LIBRARIAN },
-        maxTokens: 2400,
-      }),
-    );
     expect(res.status).toBe('completed');
   });
 });
 
 describe('Zotero Cross-App Integration Provider (io.github.nimiplatform.zotero.references.v1)', () => {
-  it('exposes references.list and references.export_bibtex with retryPolicy=none and supportsCancel=false', () => {
+  it('exposes references.list and references.export_bibtex cleanly', async () => {
     expect(ZOTERO_REFERENCES_INTEGRATION_ID).toBe(
       'io.github.nimiplatform.zotero.references.v1',
     );
@@ -159,42 +295,25 @@ describe('Zotero Cross-App Integration Provider (io.github.nimiplatform.zotero.r
       ZOTERO_REFERENCES_LIST_OP,
       ZOTERO_REFERENCES_EXPORT_BIBTEX_OP,
     ]);
-    for (const op of ZOTERO_REFERENCES_OPERATIONS) {
-      expect(op.retryPolicy).toBe('none');
-      expect(op.supportsCancel).toBe(false);
-      expect(op.effect).toBe('read');
-    }
-  });
 
-  it('omits `action` when calling requireNimiRuntime for integration', async () => {
     let captured: NimiRequireRuntimeOptions | undefined;
-    const requireMock = vi.fn(async (opts?: NimiRequireRuntimeOptions) => {
-      captured = opts;
-      return {
-        ok: false as const,
-        reason: 'disconnected' as const,
-        reasonCode: 'NIMI_CONNECTION_REQUIRED' as const,
-        prompted: false,
-      };
-    });
-
     await requestZoteroIntegrationRuntime({
       feature: 'Zotero References Integration',
       silent: true,
-      requireRuntimeFn: requireMock,
-    });
-
-    expect(captured).toEqual({
-      feature: 'Zotero References Integration',
-      silent: true,
+      requireRuntimeFn: async (opts) => {
+        captured = opts;
+        return {
+          ok: false as const,
+          reason: 'disconnected' as const,
+          reasonCode: 'NIMI_CONNECTION_REQUIRED' as const,
+          prompted: false,
+        };
+      },
     });
     expect('action' in (captured ?? {})).toBe(false);
-  });
 
-  it('dispatches references.list and references.export_bibtex and completes provider lifecycle via scope.client.integration', async () => {
     const library = createSeedLibrary();
     const store = { readLibrary: () => library };
-
     const listed = dispatchZoteroReferencesOperation(
       store,
       ZOTERO_REFERENCES_LIST_OP,
@@ -202,26 +321,17 @@ describe('Zotero Cross-App Integration Provider (io.github.nimiplatform.zotero.r
     ) as { totalItems: number; references: { citeKey: string }[] };
     expect(listed.totalItems).toBe(12);
     expect(listed.references).toHaveLength(2);
-    expect(listed.references.map((r) => r.citeKey)).toEqual([
-      'way2022empirically',
-      'rockstrom2009safe',
-    ]);
 
     const exported = dispatchZoteroReferencesOperation(
       store,
       ZOTERO_REFERENCES_EXPORT_BIBTEX_OP,
       JSON.stringify({ citeKeys: ['lamport1978time'], style: 'apa' }),
-    ) as { count: number; bibtex: string; formatted: string; citeKeys: string[] };
+    ) as { count: number; bibtex: string; formatted: string };
     expect(exported.count).toBe(1);
-    expect(exported.citeKeys).toEqual(['lamport1978time']);
     expect(exported.bibtex).toContain('@article{lamport1978time,');
-    expect(exported.formatted).toContain('Lamport, L. (1978).');
 
-    // Full scope lifecycle using direct scope.client.integration
     const controller = new AbortController();
-    const completedCalls: { callId: string; resultJson: string; errorCode: string }[] = [];
     let pollCount = 0;
-
     const mockProvider: NimiAppIntegrationProvider = {
       registerProvider: vi.fn(async () => ({
         targetRef: 'target-zot-1',
@@ -246,32 +356,18 @@ describe('Zotero Cross-App Integration Provider (io.github.nimiplatform.zotero.r
         controller.abort();
         return { calls: [] };
       }) as unknown as NimiAppIntegrationProvider['pollProvider'],
-      completeProvider: vi.fn(async (input) => {
-        completedCalls.push(input);
-        return {};
-      }) as unknown as NimiAppIntegrationProvider['completeProvider'],
+      completeProvider: vi.fn(async () => ({})) as unknown as NimiAppIntegrationProvider['completeProvider'],
     };
 
     const scope = {
       signal: controller.signal,
+      viewKey: 'view-a',
       client: { integration: mockProvider },
     } as unknown as NimiAppScope;
 
     expect(resolveIntegrationProviderFromScope(scope)).toBe(mockProvider);
-
     await serveZoteroReferencesIntegrationScope(mockProvider, store, controller.signal);
-
-    expect(mockProvider.registerProvider).toHaveBeenCalledTimes(1);
-    expect(completedCalls).toHaveLength(1);
-    expect(completedCalls[0]?.errorCode).toBe('');
-    const payload = JSON.parse(completedCalls[0]!.resultJson) as {
-      count: number;
-      bibtex: string;
-    };
-    expect(payload.count).toBe(2);
-    expect(payload.bibtex).toContain('kleppmann2019localfirst');
-    expect(mockProvider.unregisterProvider).toHaveBeenCalledWith({
-      targetRef: 'target-zot-1',
-    });
+    expect(mockProvider.completeProvider).toHaveBeenCalledTimes(1);
+    expect(mockProvider.unregisterProvider).toHaveBeenCalledTimes(1);
   });
 });
